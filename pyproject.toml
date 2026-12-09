@@ -1,0 +1,28 @@
+[project]
+name = "michael-kearns-cap-931"
+version = "0.2.0"
+description = "CAP 931 AI Sales Research Assistant: Groq, LangChain and Streamlit"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "langchain>=1.0,<2",
+    "langchain-groq>=1.0,<2",
+    "langchain-core>=1.0,<2",
+    "langgraph>=1.0,<2",
+    "streamlit>=1.40,<2",
+    "python-dotenv>=1.0,<2",
+    "httpx>=0.27,<1",
+    "beautifulsoup4>=4.12,<5",
+    "pypdf>=5.0,<6",
+    "python-docx>=1.1,<2",
+]
+
+[project.scripts]
+michael-kearns-capstone = "michael_kearns_capstone:main"
+
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/michael_kearns_capstone"]
