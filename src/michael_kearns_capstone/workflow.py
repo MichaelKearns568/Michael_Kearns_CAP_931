@@ -4,11 +4,18 @@ import time
 from dataclasses import dataclass
 
 from .models import SalesInputs
-from .tools import demo_research
+from .tools import check_keyword_alerts, demo_research
 
-DISCLAIMER = (
+DEMO_DISCLAIMER = (
     "**CLASSROOM DEMONSTRATION — NOT VERIFIED RESEARCH.** "
     "No live web sources were retrieved. Do not use this report for sales decisions."
+)
+
+LIVE_DISCLAIMER = (
+    "**LIVE WEB RESEARCH BRIEF — LIVE RESEARCH WORKFLOW.** "
+    "Review **retrieved sources**, note any **failed/partial retrievals** (timeouts, "
+    "blocked pages, or empty results), and treat **unverified or inferred information** "
+    "cautiously unless confirmed in retrieved sources."
 )
 
 
@@ -63,11 +70,26 @@ No sources retrieved. Supplied URLs are inputs, not evidence. Replace the fixtur
 """
 
 
+def _format_alert_section(text: str, keywords: tuple[str, ...]) -> str:
+    if not keywords:
+        return ""
+    matched = check_keyword_alerts(text, keywords)
+    if matched:
+        joined = ", ".join(f"`{kw}`" for kw in matched)
+        return f"\n\n## Alert Keyword Matches\nMatched keywords: {joined}"
+    configured = ", ".join(f"`{kw}`" for kw in keywords)
+    return f"\n\n## Alert Keyword Matches\nNo matches found for configured keywords: {configured}"
+
+
 def run_sales_workflow(inputs: SalesInputs, *, mode: str = "demo") -> WorkflowResult:
     if mode == "demo":
         research = demo_research(inputs.company_url)
+        offline_body = _offline_report(inputs)
+        alert_section = _format_alert_section(
+            f"{research}\n{offline_body}", inputs.alert_keywords
+        )
         return WorkflowResult(
-            DISCLAIMER + "\n\n" + _offline_report(inputs),
+            DEMO_DISCLAIMER + "\n\n" + offline_body + alert_section,
             research,
             mode,
             "Offline fixture (no LLM)",
@@ -94,7 +116,7 @@ def _live_workflow(inputs: SalesInputs) -> WorkflowResult:
             "messages": [
                 {
                     "role": "user",
-                    "content": "Research this account using the demo tool:\n" + input_data,
+                    "content": "Research this account:\n" + input_data,
                 }
             ]
         },
@@ -109,7 +131,8 @@ def _live_workflow(inputs: SalesInputs) -> WorkflowResult:
     )
     if not tool_called:
         raise RuntimeError(
-            "Research agent did not successfully call the demo tool.")
+            "Research agent did not successfully call the research tool."
+        )
 
     research = message_text(messages[-1]).strip()
     if not research:
@@ -126,7 +149,7 @@ def _live_workflow(inputs: SalesInputs) -> WorkflowResult:
                     "content": json.dumps(
                         {
                             "sales_inputs": inputs.to_dict(),
-                            "fictional_research": research,
+                            "research_notes": research,
                         }
                     ),
                 }
@@ -136,8 +159,9 @@ def _live_workflow(inputs: SalesInputs) -> WorkflowResult:
     )
     competitor_messages = competitor_result.get("messages", [])
     competitor_notes = (
-        message_text(competitor_messages[-1]
-                     ).strip() if competitor_messages else ""
+        message_text(competitor_messages[-1]).strip()
+        if competitor_messages
+        else ""
     )
 
     time.sleep(2)
@@ -150,7 +174,7 @@ def _live_workflow(inputs: SalesInputs) -> WorkflowResult:
                     "content": json.dumps(
                         {
                             "sales_inputs": inputs.to_dict(),
-                            "fictional_research": research,
+                            "research_notes": research,
                             "competitor_notes": competitor_notes,
                         }
                     ),
@@ -163,10 +187,15 @@ def _live_workflow(inputs: SalesInputs) -> WorkflowResult:
     if not report:
         raise RuntimeError("Report agent returned no text.")
 
-    model_name = str(getattr(model, "model_name",
-                     getattr(model, "model", "Groq")))
+    alert_section = _format_alert_section(
+        f"{research}\n{competitor_notes}\n{report}", inputs.alert_keywords
+    )
+
+    model_name = str(
+        getattr(model, "model_name", getattr(model, "model", "Groq"))
+    )
     return WorkflowResult(
-        DISCLAIMER + "\n\n" + report,
+        LIVE_DISCLAIMER + "\n\n" + report + alert_section,
         research,
         "live",
         model_name,

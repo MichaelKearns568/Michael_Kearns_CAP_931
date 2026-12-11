@@ -16,6 +16,36 @@ class StarterTests(unittest.TestCase):
         self.assertIn("https://example.com", result.report)
         self.assertFalse(result.tool_called)
 
+    def test_demo_alert_keywords_matched_and_unmatched(self):
+        base = example_inputs()
+        matched_inputs = SalesInputs(
+            product_name=base.product_name,
+            company_url=base.company_url,
+            product_category=base.product_category,
+            competitors=base.competitors,
+            value_proposition=base.value_proposition,
+            target_customer=base.target_customer,
+            product_doc_text=base.product_doc_text,
+            alert_keywords=("analytics", "nonexistent_term_xyz"),
+        )
+        result = run_sales_workflow(matched_inputs, mode="demo")
+        self.assertIn("## Alert Keyword Matches", result.report)
+        self.assertIn("`analytics`", result.report)
+
+        unmatched_inputs = SalesInputs(
+            product_name=base.product_name,
+            company_url=base.company_url,
+            product_category=base.product_category,
+            competitors=base.competitors,
+            value_proposition=base.value_proposition,
+            target_customer=base.target_customer,
+            product_doc_text=base.product_doc_text,
+            alert_keywords=("nonexistent_term_xyz",),
+        )
+        unmatched_result = run_sales_workflow(unmatched_inputs, mode="demo")
+        self.assertIn("## Alert Keyword Matches", unmatched_result.report)
+        self.assertIn("No matches found", unmatched_result.report)
+
     def test_urls(self):
         for url in ["not a url", "ftp://example.com", "https://", "https://user:pw@example.com", "https://[broken", "https://example.com:abc"]:
             self.assertFalse(valid_url(url), url)
@@ -69,7 +99,7 @@ class StarterTests(unittest.TestCase):
                 SimpleNamespace(
                     type="tool", name="get_company_research", status="success"
                 ),
-                SimpleNamespace(content="fictional research"),
+                SimpleNamespace(content="research notes"),
             ]
         }
         competitor_factory.return_value.invoke.return_value = {
@@ -80,9 +110,10 @@ class StarterTests(unittest.TestCase):
         }
         result = run_sales_workflow(example_inputs(), mode="live")
         self.assertTrue(result.tool_called)
+        self.assertIn("LIVE WEB RESEARCH BRIEF", result.report)
         self.assertIn("sample report", result.report)
         self.assertIn(
-            "fictional research",
+            "research_notes",
             report_factory.return_value.invoke.call_args.args[0]["messages"][0]["content"],
         )
         self.assertIn(

@@ -11,7 +11,7 @@ A working educational foundation for the Sales Agent Prototype Using Multi-Agent
 
 ## 1. Quick start in VS Code (Windows / Git Bash)
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [VS Code](https://code.visualstudio.com/). Extract the ZIP, then open a terminal in the extracted `alex_karales_capstone` directory (the one containing `pyproject.toml`). Do **not** run `uv init` again.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [VS Code](https://code.visualstudio.com/). Extract the ZIP, then open a terminal in the extracted `michael_kearns_capstone` directory (the one containing `pyproject.toml`). Do **not** run `uv init` again.
 
 ```shell
 code .
@@ -58,7 +58,7 @@ The default is OpenAI’s open-weight GPT-OSS 20B served through GroqCloud, not 
 ## 3. Project layout
 
 ```text
-alex_karales_capstone/
+Michael_Kearns_CAP_931/
 ├── .env.example
 ├── .gitignore
 ├── .python-version
@@ -70,7 +70,7 @@ alex_karales_capstone/
 ├── README.md
 ├── app.py
 ├── test_connection.py
-├── src/alex_karales_capstone/
+├── src/michael_kearns_capstone/
 │   ├── __init__.py
 │   ├── models.py       # Six inputs and validation
 │   ├── config.py       # Groq connection
@@ -108,11 +108,17 @@ flowchart TD
 
 The research agent uses a callable Python tool. The writer is a specialized model step exposed through the same LangChain agent interface. A Python function orchestrates both sequentially; LangChain uses LangGraph internally. This is not an implementation of custom LangGraph routing. GroqCloud hosts the GPT-OSS model; the application itself coordinates the agents. Offline mode is deterministic Python, not an LLM or an agent simulation with actual model execution.
 
+Keyword alerts (on-demand only): When you enter alert keywords and generate a report, the app checks the generated text right during that run and appends an "Alert Keyword Matches" section. It does not run in the background, monitor external feeds, or send email/push alerts later.
+
+
+Current vs. Production Alerting: Today, keyword alerts are evaluated on demand during a single report run against the generated research notes, competitor notes, and report text—no background polling or email/webhook notifications are sent. In production, a scheduled background worker (e.g., cron job, Celery/RQ worker, or cloud scheduler) would periodically poll target press release feeds, news APIs, or filings, deduplicate previously seen items, and dispatch email or webhook alerts when new keyword matches are detected.
+
+
 ## 5. Test before extending
 
 ```shell
 uv run python -m unittest discover -s tests -v
-uv run alex-karales-capstone
+uv run michael-kearns-capstone
 ```
 
 The second command prints an offline sample report. Tests cover validation, demo output, message parsing, mocked orchestration and the missing-tool failure path. They do not make paid requests. For the full UI smoke test, launch Streamlit and generate a sample report, download it, then test missing fields and invalid URLs. Use the explicit connection script and live mode only when ready.
@@ -120,6 +126,32 @@ The second command prints an offline sample report. Tests cover validation, demo
 ## 6. Your independent capstone work
 
 This is not a completed final submission. Extend the starter to retrieve real, public research; verify citations and source content; investigate competitors, leadership, strategy and relevant financial filings; refine prompts and compare models; improve validation and testing; prepare the Per Scholas one-page report and documentation; and address optional enhancements and deployment considerations. See [learner checklist](docs/LEARNER_CHECKLIST.md). The starter Markdown is not the official one-pager template.
+
+### Model & Prompt Experiments
+
+- **Inputs tested:** `https://www.snowflake.com` vs. `https://www.databricks.com`, product `Intelligent Analytics Platform`, target `VP of Data & Analytics`, value proposition `Accelerate analytics delivery and unify governed data workflows.`, alert keywords `AI, data, cloud`, with `time.sleep(2)` between sequential agent steps.
+- **Run 1 (`openai/gpt-oss-20b`, Live Groq):** Hit Groq `429` TPM rate limits during sequential multi-agent execution (e.g., `Limit 8000`, `Used 4888, Requested 4606` with `~11.205s` retry wait, and `Used 4003, Requested 4431` with `~3.255s` retry wait), showing that a 2-second pause alone does not prevent `429` errors when cumulative tokens across steps exceed the per-minute limit.
+- **Run 2 (`openai/gpt-oss-120b`, Live Groq):** Completed a full live research workflow report after cooldown with the live disclaimer, on-demand alert banner, account overview, company strategy, and Databricks competitor comparison.
+- **Trade-offs (`20b` vs. `120b`):** On Groq, `openai/gpt-oss-120b` provides heavier reasoning/synthesis at higher per-token cost and lower listed throughput (~500 tok/s), whereas `openai/gpt-oss-20b` has lower per-token cost and higher listed throughput (~1,000 tok/s). Both share tight free-tier TPM limits (8,000 TPM) vs. higher developer-tier limits.
+- **Default selection:** Documented both configurations side by side; `openai/gpt-oss-20b` remains strong for cost and speed under tight token budgets, while `openai/gpt-oss-120b` is valuable when deeper multi-section synthesis succeeds within rate limits.
+
+### Deployment & Operational Instructions
+
+1. **Environment & Secrets Setup**
+   - Install dependencies and lock versions using `uv sync` (`pyproject.toml` and `uv.lock`).
+   - Copy `.env.example` to `.env` and set `GROQ_API_KEY` and `GROQ_MODEL` (defaulting to `openai/gpt-oss-20b`; `openai/gpt-oss-120b` optional for deeper synthesis).
+   - Never commit `.env` or `.venv/` to Git (`.gitignore` excludes them).
+
+2. **Local & Hosted Execution**
+   - Run verification tests first: `uv run python -m unittest discover -s tests -v`.
+   - Start the Streamlit app locally: `uv run streamlit run app.py`.
+   - For hosted deployment (such as Streamlit Community Cloud, Docker, or a cloud VM), configure `GROQ_API_KEY` and `GROQ_MODEL` in the hosting platform's environment variables/secrets store and launch with `uv run streamlit run app.py --server.port 8501 --server.address 0.0.0.0`.
+
+3. **Rate Limits, Background Alerts & Observability**
+   - Sequential multi-agent steps can hit Groq `429` TPM limits (`8,000` TPM on tight tiers) even with `time.sleep(2)`; pair pacing with `retry-after`/backoff with jitter, context trimming/summarization between steps, or higher TPM tiers.
+   - Move recurring keyword alerting and scheduled brief refreshes to background jobs/workers with deduplication and persistent storage rather than blocking user browser sessions.
+   - Log step latency, `429`/API errors, and retrieval outcomes (timeouts, blocked pages, empty results), and push finalized updates to `https://github.com/MichaelKearns568/Michael_Kearns_CAP_931`.
+
 
 ## 7. Version control
 
